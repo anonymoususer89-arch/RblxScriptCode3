@@ -1,0 +1,226 @@
+local PathfindingService = game:GetService("PathfindingService")
+local Players = game:GetService("Players")
+
+local function createLargeR6NPC()
+	local model = Instance.new("Model")
+	model.Name = "Mahoraga"
+
+	local head = Instance.new("Part")
+	head.Name = "Head"
+	head.Size = Vector3.new(3, 3, 3)
+
+	local characterheadmesh = Instance.new("SpecialMesh")
+	characterheadmesh.Parent = head
+	characterheadmesh.MeshId = "rbxassetid://95386806030302"
+	characterheadmesh.TextureId = "rbxassetid://75819326656976"
+	characterheadmesh.Scale = Vector3.new(1.3, 1.6, 1.3)
+
+	local torso = Instance.new("Part")
+	torso.Name = "Torso"
+	torso.Size = Vector3.new(4, 4, 2)
+
+	local leftArm = Instance.new("Part")
+	leftArm.Name = "Left Arm"
+	leftArm.Size = Vector3.new(2, 4, 2)
+
+	local rightArm = Instance.new("Part")
+	rightArm.Name = "Right Arm"
+	rightArm.Size = Vector3.new(2, 4, 2)
+
+	local leftLeg = Instance.new("Part")
+	leftLeg.Name = "Left Leg"
+	leftLeg.Size = Vector3.new(2, 4, 2)
+
+	local rightLeg = Instance.new("Part")
+	rightLeg.Name = "Right Leg"
+	rightLeg.Size = Vector3.new(2, 4, 2)
+
+	local rootPart = Instance.new("Part")
+	rootPart.Name = "HumanoidRootPart"
+	rootPart.Size = Vector3.new(2, 2, 1)
+	rootPart.Transparency = 1
+
+	local humanoid = Instance.new("Humanoid")
+	humanoid.RigType = Enum.HumanoidRigType.R6
+	humanoid.WalkSpeed = 16
+	humanoid.MaxHealth = 1000
+	humanoid.Health = 1000
+
+	torso.Position = Vector3.new(0, 10, 0)
+	head.Position = torso.Position + Vector3.new(0, 3.5, 0)
+	rootPart.Position = torso.Position
+
+	leftArm.Position = torso.Position + Vector3.new(-3, 0, 0)
+	rightArm.Position = torso.Position + Vector3.new(3, 0, 0)
+
+	leftLeg.Position = torso.Position + Vector3.new(-1, -4, 0)
+	rightLeg.Position = torso.Position + Vector3.new(1, -4, 0)
+
+	for _, part in ipairs({
+		head, torso, leftArm, rightArm,
+		leftLeg, rightLeg, rootPart
+		}) do
+		part.Parent = model
+	end
+
+	humanoid.Parent = model
+
+	local function motor(name, p0, p1, c0, c1)
+		local m = Instance.new("Motor6D")
+		m.Name = name
+		m.Part0 = p0
+		m.Part1 = p1
+		m.C0 = c0
+		m.C1 = c1
+		m.Parent = p0
+	end
+
+	motor(
+		"RootJoint",
+		rootPart,
+		torso,
+		CFrame.new(),
+		CFrame.new()
+	)
+
+	motor(
+		"Neck",
+		torso,
+		head,
+		CFrame.new(0, 2, 0),
+		CFrame.new(0, -1.5, 0)
+	)
+
+	motor(
+		"Left Shoulder",
+		torso,
+		leftArm,
+		CFrame.new(-2.5, 1, 0),
+		CFrame.new(1, 1, 0)
+	)
+
+	motor(
+		"Right Shoulder",
+		torso,
+		rightArm,
+		CFrame.new(2.5, 1, 0),
+		CFrame.new(-1, 1, 0)
+	)
+
+	motor(
+		"Left Hip",
+		torso,
+		leftLeg,
+		CFrame.new(-1, -2, 0),
+		CFrame.new(0, 2, 0)
+	)
+
+	motor(
+		"Right Hip",
+		torso,
+		rightLeg,
+		CFrame.new(1, -2, 0),
+		CFrame.new(0, 2, 0)
+	)
+
+	model.PrimaryPart = rootPart
+	model.Parent = workspace
+
+	local forceField = Instance.new("ForceField")
+	forceField.Visible = true
+	forceField.Parent = model
+
+	return model, humanoid, rootPart
+end
+
+local npc, npcHumanoid, npcRoot = createLargeR6NPC()
+
+local function getNearestTarget()
+	local nearestChar
+	local nearestDist = math.huge
+
+	for _, player in ipairs(Players:GetPlayers()) do
+		local char = player.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+
+		if hrp and hum and hum.Health > 0 then
+			local dist = (npcRoot.Position - hrp.Position).Magnitude
+			if dist < nearestDist then
+				nearestDist = dist
+				nearestChar = char
+			end
+		end
+	end
+
+	return nearestChar
+end
+
+local function capture(target)
+	local targetHum = target:FindFirstChildOfClass("Humanoid")
+	local targetRoot = target:FindFirstChild("HumanoidRootPart")
+	if not targetHum or not targetRoot then return end
+
+	npcRoot.Anchored = true
+	targetHum.WalkSpeed = 0
+	targetHum.JumpPower = 0
+
+	local forward = npcRoot.CFrame.LookVector
+	targetRoot.CFrame = npcRoot.CFrame + (forward * 2) + Vector3.new(0, 3, 0)
+
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = npcRoot
+	weld.Part1 = targetRoot
+	weld.Parent = npcRoot
+
+	targetHum.Health = 0
+end
+
+local CAPTURE_DISTANCE = 5
+
+while npcHumanoid.Health > 0 do
+	local target = getNearestTarget()
+
+	if target then
+		local targetRoot = target:FindFirstChild("HumanoidRootPart")
+		local targetHum = target:FindFirstChildOfClass("Humanoid")
+
+		if targetRoot and targetHum and targetHum.Health > 0 then
+			local dist = (npcRoot.Position - targetRoot.Position).Magnitude
+			if dist <= CAPTURE_DISTANCE then
+				capture(target)
+				break
+			end
+
+			local path = PathfindingService:CreatePath({
+				AgentRadius = 3,
+				AgentHeight = 8,
+				AgentCanJump = true,
+				AgentJumpHeight = 10,
+				AgentMaxSlope = 45,
+			})
+
+			local success = pcall(function()
+				path:ComputeAsync(npcRoot.Position, targetRoot.Position)
+			end)
+
+			if success and path.Status == Enum.PathStatus.Success then
+				for _, wp in ipairs(path:GetWaypoints()) do
+					if wp.Action == Enum.PathWaypointAction.Jump then
+						npcHumanoid.Jump = true
+					end
+
+					npcHumanoid:MoveTo(wp.Position)
+					npcHumanoid.MoveToFinished:Wait()
+
+					if (npcRoot.Position - targetRoot.Position).Magnitude <= CAPTURE_DISTANCE then
+						capture(target)
+						return
+					end
+				end
+			end
+		end
+	end
+
+	task.wait(0.2)
+end
